@@ -1,0 +1,156 @@
+
+.auth-page {
+  min-height: 100vh;
+  background: #f9eae7;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  background: #fffdf9;
+  padding: 45px 38px;
+  border-radius: 20px;
+  text-align: center;
+  box-shadow: 0 12px 40px #a86b7820;
+}
+
+.auth-flower {
+  font-size: 42px;
+  color: #b86d80;
+  margin-bottom: 10px;
+}
+
+.auth-card h1 {
+  font-family: 'Playfair Display', serif;
+  color: #a85d70;
+  font-size: 34px;
+}
+
+.auth-card h1 span {
+  color: #e59b9e;
+}
+
+.auth-tagline {
+  color: #917b80;
+  font-size: 12px;
+  margin: 10px 0 35px;
+}
+
+.auth-card h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 26px;
+  color: #514047;
+}
+
+.auth-description {
+  color: #88777a;
+  font-size: 13px;
+  margin: 12px 0 25px;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 12px;
+}
+
+.auth-card label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #765761;
+}
+
+.auth-card input {
+  padding: 14px;
+  border: 1px solid #eadcda;
+  border-radius: 9px;
+  background: #fffaf7;
+  font-size: 14px;
+  outline-color: #b86d80;
+}
+
+.auth-card form > button {
+  padding: 15px;
+  margin-top: 12px;
+  border: none;
+  border-radius: 30px;
+  background: #b86d80;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.auth-card form > button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.auth-switch {
+  font-size: 13px;
+  color: #88777a;
+  margin-top: 25px;
+}
+
+.auth-switch button {
+  border: none;
+  background: none;
+  color: #b86d80;
+  font-weight: 700;
+  margin-left: 6px;
+  cursor: pointer;
+}
+
+.auth-error {
+  color: #c0394b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.auth-footer {
+  margin-top: 30px;
+  font-size: 12px;
+  color: #b18b91;
+}
+
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 35px 23px;
+  }
+}
+
+.memory-photo {
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 14px;
+  margin: 15px 0;
+}
+
+.image-preview-container {
+  margin: 15px 0;
+}
+
+.image-preview-container p {
+  color: #8c4564;
+  margin-bottom: 10px;
+}
+
+.memory-photo-preview {
+  display: block;
+  width: 100%;
+  max-width: 350px;
+  max-height: 250px;
+  object-fit: cover;
+  border-radius: 15px;
+  margin-bottom: 12px;
+}
+
+.save-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
