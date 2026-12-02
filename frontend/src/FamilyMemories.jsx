@@ -6,19 +6,50 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   updateDoc,
-  where,
-  getDocs
+  where
 } from 'firebase/firestore'
 import { db } from './firebase'
 import './FamilyMemories.css'
 
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET
+
+const occasions = [
+  'Everyday Moment',
+  'Birthday',
+  'Family Trip',
+  'Festival',
+  'Celebration',
+  'Achievement',
+  'Family Gathering',
+  'Other Special Moment'
+]
+
+const moods = [
+  'Happy',
+  'Excited',
+  'Grateful',
+  'Peaceful',
+  'Funny',
+  'Emotional',
+  'Love'
+]
+
+function formatDate(date) {
+  if (!date) return ''
+
+  return new Date(`${date}T00:00:00`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  })
+}
 
 function FamilyMemories({ user }) {
   const [familyId, setFamilyId] = useState('')
@@ -35,9 +66,12 @@ function FamilyMemories({ user }) {
   )
   const [description, setDescription] = useState('')
   const [mood, setMood] = useState('Happy')
+  const [occasion, setOccasion] = useState('Everyday Moment')
   const [selectedImage, setSelectedImage] = useState(null)
   const [imagePreview, setImagePreview] = useState('')
   const [existingImageUrl, setExistingImageUrl] = useState('')
+
+  const [selectedYear, setSelectedYear] = useState('all')
 
   // Find the family ID for the signed-in user.
   useEffect(() => {
@@ -54,7 +88,6 @@ function FamilyMemories({ user }) {
       setError('')
 
       try {
-        // An accepted invitation identifies the family for a member.
         const acceptedQuery = query(
           collection(db, 'familyInvites'),
           where('acceptedBy', '==', user.uid)
@@ -68,10 +101,9 @@ function FamilyMemories({ user }) {
           return
         }
 
-        // If there is no accepted invitation, check whether this user
-        // is the owner of a family whose ID is their own UID.
-        const ownFamilyRef = doc(db, 'families', user.uid)
-        const ownFamilySnapshot = await getDoc(ownFamilyRef)
+        const ownFamilySnapshot = await getDoc(
+          doc(db, 'families', user.uid)
+        )
 
         if (!cancelled && ownFamilySnapshot.exists()) {
           setFamilyId(user.uid)
@@ -81,6 +113,7 @@ function FamilyMemories({ user }) {
         }
       } catch (err) {
         console.error('Family lookup error:', err)
+
         if (!cancelled) {
           setError('Could not find your family. Please refresh and try again.')
         }
@@ -96,7 +129,7 @@ function FamilyMemories({ user }) {
     }
   }, [user])
 
-  // Listen for shared family memories.
+  // Listen for shared memories in real time.
   useEffect(() => {
     if (!familyId) {
       setMemories([])
@@ -144,6 +177,7 @@ function FamilyMemories({ user }) {
     setDate(new Date().toISOString().split('T')[0])
     setDescription('')
     setMood('Happy')
+    setOccasion('Everyday Moment')
     setSelectedImage(null)
     setImagePreview('')
     setExistingImageUrl('')
@@ -224,6 +258,7 @@ function FamilyMemories({ user }) {
         date,
         description: description.trim(),
         mood,
+        occasion,
         imageUrl,
         updatedAt: serverTimestamp()
       }
@@ -264,6 +299,7 @@ function FamilyMemories({ user }) {
     setDate(memory.date || new Date().toISOString().split('T')[0])
     setDescription(memory.description || '')
     setMood(memory.mood || 'Happy')
+    setOccasion(memory.occasion || 'Everyday Moment')
     setExistingImageUrl(memory.imageUrl || '')
     setImagePreview(memory.imageUrl || '')
     setSelectedImage(null)
@@ -293,6 +329,38 @@ function FamilyMemories({ user }) {
     }
   }
 
+  // Organize memories by year and month.
+  const filteredMemories = memories.filter((memory) => {
+    if (selectedYear === 'all') return true
+    return memory.date?.startsWith(`${selectedYear}-`)
+  })
+
+  const groupedMemories = filteredMemories.reduce((groups, memory) => {
+    if (!memory.date) return groups
+
+    const year = memory.date.slice(0, 4)
+    const month = memory.date.slice(5, 7)
+
+    if (!groups[year]) groups[year] = {}
+    if (!groups[year][month]) groups[year][month] = []
+
+    groups[year][month].push(memory)
+
+    return groups
+  }, {})
+
+  const years = [...new Set(
+    memories
+      .filter((memory) => memory.date)
+      .map((memory) => memory.date.slice(0, 4))
+  )].sort((a, b) => b.localeCompare(a))
+
+  const specialMemories = filteredMemories.filter(
+    (memory) =>
+      memory.occasion &&
+      memory.occasion !== 'Everyday Moment'
+  )
+
   if (familyLoading) {
     return (
       <section className="family-memories-section">
@@ -320,9 +388,10 @@ function FamilyMemories({ user }) {
     <section className="family-memories-section" id="family-memories">
       <div className="family-heading">
         <span className="family-eyebrow">OUR LITTLE WORLD</span>
-        <h2>Family Memories ❤️</h2>
+        <h2>Our Family Timeline ❤️</h2>
         <p>
-          A shared space for the moments we never want to forget.
+          Every year has a story. Every month has a memory.
+          Let's keep them together.
         </p>
       </div>
 
@@ -371,13 +440,22 @@ function FamilyMemories({ user }) {
               value={mood}
               onChange={(event) => setMood(event.target.value)}
             >
-              <option>Happy</option>
-              <option>Excited</option>
-              <option>Grateful</option>
-              <option>Peaceful</option>
-              <option>Funny</option>
-              <option>Emotional</option>
-              <option>Love</option>
+              {moods.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="family-field">
+            <label htmlFor="familyOccasion">What was the occasion?</label>
+            <select
+              id="familyOccasion"
+              value={occasion}
+              onChange={(event) => setOccasion(event.target.value)}
+            >
+              {occasions.map((item) => (
+                <option key={item}>{item}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -444,9 +522,52 @@ function FamilyMemories({ user }) {
         </div>
       </form>
 
-      <div className="family-gallery-heading">
-        <h3>Our Shared Moments 📸</h3>
-        <span>{memories.length} memories</span>
+      {/* Special moments section */}
+      <div className="special-moments-section">
+        <div className="timeline-section-heading">
+          <span>✨</span>
+          <div>
+            <h3>Our Special Moments</h3>
+            <p>Celebrations, trips and days worth remembering.</p>
+          </div>
+        </div>
+
+        {specialMemories.length === 0 ? (
+          <div className="special-empty">
+            No special occasions yet. Choose an occasion when adding a memory!
+          </div>
+        ) : (
+          <div className="special-moments-list">
+            {specialMemories.map((memory) => (
+              <div className="special-moment-item" key={memory.id}>
+                <span className="special-moment-icon">🌟</span>
+                <div>
+                  <strong>{memory.title}</strong>
+                  <span>{memory.occasion} · {formatDate(memory.date)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Year filter */}
+      <div className="timeline-filter">
+        <div>
+          <h3>Our Memories Through the Years 📖</h3>
+          <p>Travel back through your family story.</p>
+        </div>
+
+        <select
+          value={selectedYear}
+          onChange={(event) => setSelectedYear(event.target.value)}
+          aria-label="Filter memories by year"
+        >
+          <option value="all">All Years</option>
+          {years.map((year) => (
+            <option key={year} value={year}>{year}</option>
+          ))}
+        </select>
       </div>
 
       {loading ? (
@@ -454,66 +575,108 @@ function FamilyMemories({ user }) {
       ) : memories.length === 0 ? (
         <div className="family-empty">
           <span>🌷</span>
-          <h3>Your family gallery is waiting!</h3>
+          <h3>Your family timeline is waiting!</h3>
           <p>Add your first shared memory above.</p>
         </div>
+      ) : filteredMemories.length === 0 ? (
+        <div className="family-empty">
+          <h3>No memories found for {selectedYear}</h3>
+          <p>Try selecting another year.</p>
+        </div>
       ) : (
-        <div className="family-memory-grid">
-          {memories.map((memory) => (
-            <article className="family-memory-card" key={memory.id}>
-              {memory.imageUrl && (
-                <img
-                  className="family-memory-photo"
-                  src={memory.imageUrl}
-                  alt={memory.title || 'Family memory'}
-                  loading="lazy"
-                />
-              )}
-
-              <div className="family-memory-content">
-                <span className="family-memory-mood">
-                  {memory.mood || 'A special moment'}
-                </span>
-
-                <h3>{memory.title}</h3>
-
-                <time dateTime={memory.date}>
-                  {memory.date
-                    ? new Date(`${memory.date}T00:00:00`).toLocaleDateString(
-                        'en-IN',
-                        {
-                          day: 'numeric',
-                          month: 'long',
-                          year: 'numeric'
-                        }
-                      )
-                    : ''}
-                </time>
-
-                <p>{memory.description}</p>
-
-                <small className="family-memory-author">
-                  Added by {memory.createdByEmail || 'A family member'}
-                </small>
-
-                <div className="family-card-actions">
-                  <button
-                    type="button"
-                    onClick={() => handleEdit(memory)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="family-delete-button"
-                    onClick={() => handleDelete(memory.id)}
-                  >
-                    Delete
-                  </button>
+        <div className="family-timeline">
+          {Object.entries(groupedMemories)
+            .sort(([yearA], [yearB]) => yearB.localeCompare(yearA))
+            .map(([year, months]) => (
+              <div className="timeline-year" key={year}>
+                <div className="timeline-year-heading">
+                  <span className="timeline-year-dot">✦</span>
+                  <h2>{year}</h2>
+                  <span className="timeline-year-line"></span>
                 </div>
+
+                {Object.entries(months)
+                  .sort(([monthA], [monthB]) => monthB.localeCompare(monthA))
+                  .map(([month, monthMemories]) => {
+                    const monthName = new Date(
+                      Number(year),
+                      Number(month) - 1,
+                      1
+                    ).toLocaleDateString('en-IN', { month: 'long' })
+
+                    return (
+                      <div className="timeline-month" key={`${year}-${month}`}>
+                        <div className="timeline-month-heading">
+                          <span className="timeline-month-dot"></span>
+                          <h3>{monthName}</h3>
+                          <span>{monthMemories.length} {monthMemories.length === 1 ? 'memory' : 'memories'}</span>
+                        </div>
+
+                        <div className="family-memory-grid">
+                          {monthMemories.map((memory) => (
+                            <article className="family-memory-card" key={memory.id}>
+                              {memory.imageUrl ? (
+                                <img
+                                  className="family-memory-photo"
+                                  src={memory.imageUrl}
+                                  alt={memory.title || 'Family memory'}
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="family-no-photo">
+                                  <span>💗</span>
+                                  <small>A memory to treasure</small>
+                                </div>
+                              )}
+
+                              <div className="family-memory-content">
+                                <span className="family-memory-mood">
+                                  {memory.mood || 'Happy'}
+                                </span>
+
+                                {memory.occasion &&
+                                  memory.occasion !== 'Everyday Moment' && (
+                                    <span className="family-special-badge">
+                                      ✨ {memory.occasion}
+                                    </span>
+                                  )}
+
+                                <h3>{memory.title}</h3>
+
+                                <time dateTime={memory.date}>
+                                  {formatDate(memory.date)}
+                                </time>
+
+                                <p>{memory.description}</p>
+
+                                <small className="family-memory-author">
+                                  Added by {memory.createdByEmail || 'A family member'}
+                                </small>
+
+                                <div className="family-card-actions">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEdit(memory)}
+                                  >
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="family-delete-button"
+                                    onClick={() => handleDelete(memory.id)}
+                                  >
+                                    Delete
+                                  </button>
+                                </div>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
               </div>
-            </article>
-          ))}
+            ))}
         </div>
       )}
     </section>
