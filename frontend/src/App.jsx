@@ -21,6 +21,7 @@ import {
 import { auth, db } from './firebase'
 import Auth from './Auth'
 import FamilyInvite from './FamilyInvite'
+import FamilyMemories from './FamilyMemories'
 import './App.css'
 
 function App() {
@@ -1097,6 +1098,7 @@ function App() {
 
         {/* Family Invitation Section */}
         <FamilyInvite user={user} />
+        <FamilyMemories user={user} />
 
         {/* Journal Features */}
         <section className="journal-section" id="journal">
