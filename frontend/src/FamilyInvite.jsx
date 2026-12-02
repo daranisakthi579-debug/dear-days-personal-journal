@@ -1,3 +1,4 @@
+
 import { useState, useEffect } from 'react'
 import {
   collection,
@@ -24,7 +25,7 @@ function FamilyInvite({ user }) {
   const [members, setMembers] = useState([])
   const [membersLoading, setMembersLoading] = useState(true)
 
-  // Find the correct family and listen to its members.
+  // Find the family using the accepted invitation.
   useEffect(() => {
     if (!user?.uid) {
       setMembers([])
@@ -35,6 +36,7 @@ function FamilyInvite({ user }) {
     let unsubscribeMembers = null
     let cancelled = false
 
+    setMembers([])
     setMembersLoading(true)
     setError('')
 
@@ -69,74 +71,76 @@ function FamilyInvite({ user }) {
 
           setMembers(familyMembers)
           setMembersLoading(false)
+          setError('')
         },
         (err) => {
-          console.error('Could not load family members:', err)
-          setError('Unable to load family members. Please check your Firestore permissions.')
+          console.error('Family members listener error:', err)
+          setError(
+            'Unable to load family members. Please check your Firestore permissions.'
+          )
           setMembersLoading(false)
         }
       )
     }
 
-    // The owner uses their own UID as the family ID.
-    if (user.uid) {
-      const ownerFamilyRef = doc(db, 'families', user.uid)
+    // First, look for an invitation accepted by this account.
+    const invitationsQuery = query(
+      collection(db, 'familyInvites'),
+      where('acceptedBy', '==', user.uid)
+    )
 
-      getDoc(ownerFamilyRef)
-        .then((snapshot) => {
+    const unsubscribeInvitations = onSnapshot(
+      invitationsQuery,
+      async (snapshot) => {
+        if (cancelled) return
+
+        if (!snapshot.empty) {
+          const invitation = snapshot.docs[0].data()
+
+          if (invitation.familyId) {
+            listenToMembers(invitation.familyId)
+          } else {
+            setError('Your invitation does not contain a family ID.')
+            setMembersLoading(false)
+          }
+
+          return
+        }
+
+        // If there is no accepted invitation, check whether this user is the owner.
+        try {
+          const familyRef = doc(db, 'families', user.uid)
+          const familySnapshot = await getDoc(familyRef)
+
           if (cancelled) return
 
-          if (snapshot.exists() && snapshot.data().ownerUid === user.uid) {
+          if (
+            familySnapshot.exists() &&
+            familySnapshot.data().ownerUid === user.uid
+          ) {
             listenToMembers(user.uid)
           } else {
-            // A non-owner must find their family through their accepted invitation.
-            const invitationsQuery = query(
-              collection(db, 'familyInvites'),
-              where('acceptedBy', '==', user.uid),
-              where('email', '==', user.email)
-            )
-
-            const unsubscribeInvitations = onSnapshot(
-              invitationsQuery,
-              (inviteSnapshot) => {
-                if (cancelled) return
-
-                if (inviteSnapshot.empty) {
-                  if (unsubscribeMembers) {
-                    unsubscribeMembers()
-                    unsubscribeMembers = null
-                  }
-
-                  setMembers([])
-                  setMembersLoading(false)
-                  return
-                }
-
-                const acceptedInvitation = inviteSnapshot.docs[0].data()
-
-                if (acceptedInvitation.familyId) {
-                  listenToMembers(acceptedInvitation.familyId)
-                }
-              },
-              (err) => {
-                console.error('Could not find family invitation:', err)
-                setError('Could not find your family. Please check your invitation and Firestore permissions.')
-                setMembersLoading(false)
-              }
-            )
-
-            // Store this listener for cleanup.
-            cleanupInvitationListener = unsubscribeInvitations
+            setMembers([])
+            setMembersLoading(false)
           }
-        })
-        .catch((err) => {
-          console.error('Could not identify family:', err)
-          setError('Could not identify your family. Please try refreshing.')
-          setMembersLoading(false)
-        })
-    }
+        } catch (err) {
+          if (cancelled) return
 
-    let cleanupInvitationListener = null
+          console.error('Owner family lookup:', err)
+          setMembers([])
+          setMembersLoading(false)
+        }
+      },
+      (err) => {
+        if (cancelled) return
+
+        console.error('Accepted invitation lookup error:', err)
+        setError(
+          'Could not find your family invitation. Please check the familyInvites Firestore read rule.'
+        )
+        setMembersLoading(false)
+      }
+    )
 
     return () => {
       cancelled = true
@@ -145,12 +149,11 @@ function FamilyInvite({ user }) {
         unsubscribeMembers()
       }
 
-      if (cleanupInvitationListener) {
-        cleanupInvitationListener()
-      }
+      unsubscribeInvitations()
     }
-  }, [user?.uid, user?.email])
+  }, [user?.uid])
 
+  // Create the owner's family document if it does not exist.
   const createFamilyIfNeeded = async () => {
     await setDoc(
       doc(db, 'families', user.uid),
@@ -182,8 +185,10 @@ function FamilyInvite({ user }) {
     }
   }
 
+  // Create a family invitation.
   const createInvitation = async (event) => {
     event.preventDefault()
+
     setError('')
     setMessage('')
     setInviteCode('')
@@ -195,7 +200,7 @@ function FamilyInvite({ user }) {
       return
     }
 
-    if (email === (user.email || '').toLowerCase()) {
+    if (email === (user.email || '').trim().toLowerCase()) {
       setError('Please enter your brother’s email, not your own.')
       return
     }
@@ -222,18 +227,22 @@ function FamilyInvite({ user }) {
       })
 
       setInviteCode(code)
-      setMessage('Invitation created! Copy the code and send it to your brother.')
+      setMessage(
+        'Invitation created! Copy the code and send it to your brother.'
+      )
       setBrotherEmail('')
     } catch (err) {
-      console.error(err)
+      console.error('Invitation creation failed:', err)
       setError(err.message || 'Could not create the invitation.')
     } finally {
       setBusy(false)
     }
   }
 
+  // Accept a family invitation.
   const acceptInvitation = async (event) => {
     event.preventDefault()
+
     setError('')
     setMessage('')
 
@@ -269,7 +278,9 @@ function FamilyInvite({ user }) {
         (invitation.email || '').trim().toLowerCase() !==
         user.email.trim().toLowerCase()
       ) {
-        throw new Error('Sign in with the email address this invitation was sent to.')
+        throw new Error(
+          'Sign in with the email address this invitation was sent to.'
+        )
       }
 
       if (invitation.invitedBy === user.uid) {
@@ -307,12 +318,15 @@ function FamilyInvite({ user }) {
     }
   }
 
+  // Copy invitation code.
   const copyInviteCode = async () => {
     try {
       await navigator.clipboard.writeText(inviteCode)
       setMessage('Invitation code copied! Send it to your brother.')
     } catch {
-      setMessage(`Copy this code and send it to your brother: ${inviteCode}`)
+      setMessage(
+        `Copy this code and send it to your brother: ${inviteCode}`
+      )
     }
   }
 
@@ -327,16 +341,24 @@ function FamilyInvite({ user }) {
         </p>
       </div>
 
-      {error && <p className="family-message family-error">{error}</p>}
-      {message && <p className="family-message family-success">{message}</p>}
+      {error && (
+        <p className="family-message family-error">{error}</p>
+      )}
+
+      {message && (
+        <p className="family-message family-success">{message}</p>
+      )}
 
       <div className="family-invite-grid">
         <form className="family-invite-card" onSubmit={createInvitation}>
           <span className="family-card-icon">✉️</span>
           <h3>Invite your brother</h3>
-          <p>Enter the email address he will use for his Dear Days account.</p>
+          <p>
+            Enter the email address he will use for his Dear Days account.
+          </p>
 
           <label htmlFor="brotherEmail">Brother's email address</label>
+
           <input
             id="brotherEmail"
             type="email"
@@ -354,6 +376,7 @@ function FamilyInvite({ user }) {
             <div className="family-code-box">
               <span>Your invitation code</span>
               <strong>{inviteCode}</strong>
+
               <button
                 type="button"
                 className="secondary-button"
@@ -368,14 +391,20 @@ function FamilyInvite({ user }) {
         <form className="family-invite-card" onSubmit={acceptInvitation}>
           <span className="family-card-icon">💌</span>
           <h3>Join a family space</h3>
-          <p>After creating an account and signing in, enter the invitation code here.</p>
+          <p>
+            After creating an account and signing in, enter the invitation
+            code here.
+          </p>
 
           <label htmlFor="joinCode">Invitation code</label>
+
           <input
             id="joinCode"
             type="text"
             value={joinCode}
-            onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+            onChange={(event) =>
+              setJoinCode(event.target.value.toUpperCase())
+            }
             placeholder="Paste invitation code"
             autoComplete="off"
             required
@@ -402,10 +431,13 @@ function FamilyInvite({ user }) {
             {members.map((member) => (
               <li key={member.id}>
                 <span className="family-member-avatar">♡</span>
+
                 <span className="family-member-details">
                   <strong>{member.email || 'Family member'}</strong>
                   <small>
-                    {member.role === 'owner' ? 'Family owner' : 'Family member'}
+                    {member.role === 'owner'
+                      ? 'Family owner'
+                      : 'Family member'}
                   </small>
                 </span>
               </li>
