@@ -1,0 +1,148 @@
+
+.family-on-this-day {
+  padding: 65px 8%;
+  background: #fff8f6;
+}
+
+.family-on-this-day-heading {
+  text-align: center;
+  margin-bottom: 35px;
+}
+
+.family-on-this-day-heading h2 {
+  color: #674653;
+  font-size: 2.2rem;
+  margin: 12px 0;
+}
+
+.family-on-this-day-heading > p:last-child {
+  color: #88747b;
+  line-height: 1.7;
+}
+
+.family-day-message {
+  text-align: center;
+  color: #88747b;
+}
+
+.family-day-error {
+  text-align: center;
+  color: #b42318;
+}
+
+.family-day-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 24px;
+}
+
+.family-day-card {
+  background: #ffffff;
+  border: 1px solid #f0dfe2;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 5px 18px rgba(100, 65, 75, 0.07);
+  transition: transform 0.2s ease;
+}
+
+.family-day-card:hover {
+  transform: translateY(-4px);
+}
+
+.family-day-years {
+  display: inline-block;
+  margin: 18px 18px 10px;
+  color: #a05d76;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.family-day-photo {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  display: block;
+}
+
+.family-day-card-content {
+  padding: 18px;
+}
+
+.family-day-date {
+  color: #a17e88;
+  font-size: 0.85rem;
+}
+
+.family-day-card-content h3 {
+  color: #674653;
+  margin: 8px 0 12px;
+}
+
+.family-day-occasion {
+  display: inline-block;
+  background: #fff0f2;
+  color: #995d72;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 0.8rem;
+  margin-bottom: 12px;
+}
+
+.family-day-story {
+  color: #75666b;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.family-day-mood {
+  display: inline-block;
+  color: #a05d76;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.family-day-author {
+  color: #9a8990;
+  font-size: 0.8rem;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+
+.family-day-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 35px 25px;
+  background: #ffffff;
+  border: 1px solid #f0dfe2;
+  border-radius: 18px;
+}
+
+.family-day-empty > span {
+  font-size: 2.5rem;
+}
+
+.family-day-empty h3 {
+  color: #674653;
+  margin-bottom: 8px;
+}
+
+.family-day-empty p {
+  color: #88747b;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .family-on-this-day {
+    padding: 45px 5%;
+  }
+
+  .family-on-this-day-heading h2 {
+    font-size: 1.7rem;
+  }
+
+  .family-day-empty {
+    align-items: flex-start;
+  }
+}

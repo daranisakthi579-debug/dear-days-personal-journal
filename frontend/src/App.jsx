@@ -22,6 +22,7 @@ import { auth, db } from './firebase'
 import Auth from './Auth'
 import FamilyInvite from './FamilyInvite'
 import FamilyMemories from './FamilyMemories'
+import FamilyOnThisDay from './FamilyOnThisDay'
 import './App.css'
 
 function App() {
@@ -603,6 +604,7 @@ function App() {
           <a href="#quotes-thoughts">Quotes & Thoughts</a>
           <a href="#family">Family</a>
           <a href="#about">About</a>
+          <a href="#family-on-this-day">Family On This Day</a>
         </div>
 
         <button
@@ -1095,6 +1097,8 @@ function App() {
             </div>
           </div>
         </section>
+
+        <FamilyOnThisDay user={user} />
 
         {/* Family Invitation Section */}
         <FamilyInvite user={user} />
